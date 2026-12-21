@@ -1,12 +1,96 @@
-   <!DOCTYPE html>
-   html lang="en">
-   <head>
-       <meta charset="UTF-8">
-       <title>My Awesome Site</title>
-       <link rel="stylesheet" href="style.css">
-   </head>
-   <body>
-       <h1>Look at my better website!</h1>
-       <p>Hosted on my PC, living on GitHub Pages.</p>
-   </body>
-   </html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>reTaped // Speedrun Database</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>reTaped</h1>
+            <div class="subtitle">[SUBJECT: SPEEDRUN DATABASE // ARCHIVE_VER_0.9]</div>
+        </header>
+
+        <div class="warning-box">
+            WARNING: DO NOT ATTEMPT TO GLITCH THROUGH SECTOR 4. THE ENTITY IS WATCHING THE TIMERS.
+        </div>
+
+        <!-- Live Stopwatch widget -->
+        <div class="timer-display" id="stopwatch">00:00.00</div>
+
+        <div class="dashboard-grid">
+            <!-- Leaderboard Card -->
+            <div class="card">
+                <h2>// LEADERBOARD (Any%)</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Runner</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>#1</td>
+                            <td>StaticVCR</td>
+                            <td>04:12.89</td>
+                        </tr>
+                        <tr>
+                            <td>#2</td>
+                            <td>GlitchMaster</td>
+                            <td>04:45.12</td>
+                        </tr>
+                        <tr>
+                            <td>#3</td>
+                            <td>TapeCorruptor</td>
+                            <td>05:01.33</td>
+                        </tr>
+                        <tr>
+                            <td>#4</td>
+                            <td>[REDACTED]</td>
+                            <td>05:59.99</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Rules Card -->
+            <div class="card">
+                <h2>// RUN RULES</h2>
+                <ul class="rules-list">
+                    <li>Timer starts on the first frame of clicking "Play Tape".</li>
+                    <li>Audio cues must remain enabled (Entity reactions are telemetry).</li>
+                    <li>No usage of corrupted memory dumps (Out-of-bounds patches allowed in Legacy Mode).</li>
+                    <li>Submissions require video proof including local system clock.</li>
+                </ul>
+            </div>
+        </div>
+
+        <footer>
+            <p>DATA STREAM SECURED VIA GITHUB PAGES // REMAIN CALM.</p>
+        </footer>
+    </div>
+
+    <!-- Basic JS just to make the stopwatch tick weirdly for flavor -->
+    <script>
+        let startTime = Date.now();
+        const stopwatch = document.getElementById('stopwatch');
+
+        setInterval(() => {
+            let elapsed = Date.now() - startTime;
+            let minutes = Math.floor(elapsed / 60000);
+            let seconds = Math.floor((elapsed % 60000) / 1000);
+            let milliseconds = Math.floor((elapsed % 1000) / 10);
+
+            stopwatch.innerText = 
+                String(minutes).padStart(2, '0') + ':' +
+                String(seconds).padStart(2, '0') + '.' +
+                String(milliseconds).padStart(2, '0');
+        }, 50);
+    </script>
+</body>
+</html>
