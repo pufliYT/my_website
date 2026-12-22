@@ -1,96 +1,98 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>reTaped // Speedrun Database</title>
-    <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speedrun leaderboard</title>
+<style>
+	:root { color-scheme: dark; }
+	body { margin: 0; padding: 32px 16px; background: #0d0d10; color: #e8e8ee; font-family: system-ui, sans-serif; }
+	main { max-width: 760px; margin: 0 auto; }
+	h1 { margin: 0 0 4px; font-size: 32px; letter-spacing: 1px; }
+	p { color: #9a9aa6; margin: 0 0 24px; }
+	select { background: #1a1a20; color: inherit; border: 1px solid #33333d; border-radius: 6px; padding: 8px 12px; font-size: 15px; margin-bottom: 16px; }
+	table { width: 100%; border-collapse: collapse; }
+	th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #22222a; }
+	th { color: #9a9aa6; font-weight: 500; font-size: 13px; text-transform: uppercase; }
+	td.time { font-variant-numeric: tabular-nums; font-weight: 600; }
+	tr:nth-child(1) td.rank { color: #ffd700; }
+	tr:nth-child(2) td.rank { color: #c0c0c0; }
+	tr:nth-child(3) td.rank { color: #cd7f32; }
+	.empty { color: #9a9aa6; padding: 24px 0; }
+</style>
 </head>
 <body>
+<main>
+	<h1>Speedrun leaderboard</h1>
+	<p>Finish the game in speedrun mode, then press F8 to send your time.</p>
 
-    <div class="container">
-        <header>
-            <h1>reTaped</h1>
-            <div class="subtitle">[SUBJECT: SPEEDRUN DATABASE // ARCHIVE_VER_0.9]</div>
-        </header>
+	<select id="level"></select>
 
-        <div class="warning-box">
-            WARNING: DO NOT ATTEMPT TO GLITCH THROUGH SECTOR 4. THE ENTITY IS WATCHING THE TIMERS.
-        </div>
+	<table>
+		<thead>
+			<tr><th>#</th><th>Name</th><th>Time</th><th>Deaths</th><th>Date</th></tr>
+		</thead>
+		<tbody id="rows"></tbody>
+	</table>
+	<div id="empty" class="empty" hidden>No runs yet. Be the first!</div>
+</main>
 
-        <!-- Live Stopwatch widget -->
-        <div class="timer-display" id="stopwatch">00:00.00</div>
+<script>
+	const levelSelect = document.getElementById("level");
+	const rows = document.getElementById("rows");
+	const empty = document.getElementById("empty");
+	let runs = [];
 
-        <div class="dashboard-grid">
-            <!-- Leaderboard Card -->
-            <div class="card">
-                <h2>// LEADERBOARD (Any%)</h2>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Rank</th>
-                            <th>Runner</th>
-                            <th>Time</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>#1</td>
-                            <td>StaticVCR</td>
-                            <td>04:12.89</td>
-                        </tr>
-                        <tr>
-                            <td>#2</td>
-                            <td>GlitchMaster</td>
-                            <td>04:45.12</td>
-                        </tr>
-                        <tr>
-                            <td>#3</td>
-                            <td>TapeCorruptor</td>
-                            <td>05:01.33</td>
-                        </tr>
-                        <tr>
-                            <td>#4</td>
-                            <td>[REDACTED]</td>
-                            <td>05:59.99</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+	function formatTime(ms) {
+		const minutes = Math.floor(ms / 60000);
+		const seconds = (ms % 60000) / 1000;
+		return String(minutes).padStart(2, "0") + ":" + seconds.toFixed(2).padStart(5, "0");
+	}
 
-            <!-- Rules Card -->
-            <div class="card">
-                <h2>// RUN RULES</h2>
-                <ul class="rules-list">
-                    <li>Timer starts on the first frame of clicking "Play Tape".</li>
-                    <li>Audio cues must remain enabled (Entity reactions are telemetry).</li>
-                    <li>No usage of corrupted memory dumps (Out-of-bounds patches allowed in Legacy Mode).</li>
-                    <li>Submissions require video proof including local system clock.</li>
-                </ul>
-            </div>
-        </div>
+	function levelName(path) {
+		return path.split("/").pop().replace(/\.tscn$/, "");
+	}
 
-        <footer>
-            <p>DATA STREAM SECURED VIA GITHUB PAGES // REMAIN CALM.</p>
-        </footer>
-    </div>
+	function addCell(row, text, className) {
+		const cell = document.createElement("td");
+		cell.textContent = text;
+		if (className) cell.className = className;
+		row.appendChild(cell);
+	}
 
-    <!-- Basic JS just to make the stopwatch tick weirdly for flavor -->
-    <script>
-        let startTime = Date.now();
-        const stopwatch = document.getElementById('stopwatch');
+	function show() {
+		rows.replaceChildren();
+		const list = runs.filter(run => run.level === levelSelect.value);
+		empty.hidden = list.length > 0;
 
-        setInterval(() => {
-            let elapsed = Date.now() - startTime;
-            let minutes = Math.floor(elapsed / 60000);
-            let seconds = Math.floor((elapsed % 60000) / 1000);
-            let milliseconds = Math.floor((elapsed % 1000) / 10);
+		list.forEach((run, index) => {
+			const row = document.createElement("tr");
+			addCell(row, index + 1, "rank");
+			addCell(row, run.name);
+			addCell(row, formatTime(run.time_ms), "time");
+			addCell(row, run.deaths);
+			addCell(row, run.date);
+			rows.appendChild(row);
+		});
+	}
 
-            stopwatch.innerText = 
-                String(minutes).padStart(2, '0') + ':' +
-                String(seconds).padStart(2, '0') + '.' +
-                String(milliseconds).padStart(2, '0');
-        }, 50);
-    </script>
+	fetch("leaderboard.json?" + Date.now())
+		.then(response => response.json())
+		.then(data => {
+			runs = data.sort((a, b) => a.time_ms - b.time_ms);
+
+			[...new Set(runs.map(run => run.level))].forEach(level => {
+				const option = document.createElement("option");
+				option.value = level;
+				option.textContent = levelName(level);
+				levelSelect.appendChild(option);
+			});
+
+			show();
+		})
+		.catch(() => { empty.hidden = false; empty.textContent = "Could not load the leaderboard."; });
+
+	levelSelect.addEventListener("change", show);
+</script>
 </body>
 </html>
