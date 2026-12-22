@@ -1,0 +1,44 @@
+name: Speedrun leaderboard
+
+# Runs when someone opens an issue made by the game's "send to leaderboard" button
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+# One run at a time, so two submissions never overwrite each other
+concurrency:
+  group: leaderboard
+
+jobs:
+  add-run:
+    if: startsWith(github.event.issue.title, '[Speedrun]')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the run and update the leaderboard
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          SPEEDRUN_SALT: ${{ secrets.SPEEDRUN_SALT }}
+        run: python3 .github/scripts/add_run.py
+
+      - name: Save the leaderboard
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add docs/leaderboard.json
+          git diff --cached --quiet || git commit -m "Speedrun from issue #${{ github.event.issue.number }}"
+          git push
+
+      - name: Answer and close the issue
+        run: |
+          gh issue comment ${{ github.event.issue.number }} --body-file result.txt
+          gh issue close ${{ github.event.issue.number }}
