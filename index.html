@@ -24,7 +24,7 @@
 <body>
 <main>
 	<h1>Speedrun leaderboard</h1>
-	<p>Finish the game in speedrun mode, then press F8 to send your time.</p>
+	<p>Finish the game in speedrun mode and your time appears here by itself.</p>
 
 	<select id="level"></select>
 
@@ -38,10 +38,14 @@
 </main>
 
 <script>
+	// From your Supabase project: Project Settings > API
+	const SUPABASE_URL = "https://YOUR_PROJECT.supabase.co";
+	const SUPABASE_KEY = "YOUR_ANON_PUBLIC_KEY";
+
 	const levelSelect = document.getElementById("level");
 	const rows = document.getElementById("rows");
 	const empty = document.getElementById("empty");
-	let runs = [];
+	const headers = { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY };
 
 	function formatTime(ms) {
 		const minutes = Math.floor(ms / 60000);
@@ -60,39 +64,55 @@
 		row.appendChild(cell);
 	}
 
-	function show() {
-		rows.replaceChildren();
-		const list = runs.filter(run => run.level === levelSelect.value);
-		empty.hidden = list.length > 0;
+	async function load() {
+		empty.hidden = true;
 
-		list.forEach((run, index) => {
-			const row = document.createElement("tr");
-			addCell(row, index + 1, "rank");
-			addCell(row, run.name);
-			addCell(row, formatTime(run.time_ms), "time");
-			addCell(row, run.deaths);
-			addCell(row, run.date);
-			rows.appendChild(row);
-		});
+		const url = SUPABASE_URL + "/rest/v1/best_runs?select=name,level,time_ms,deaths,created_at"
+			+ "&level=eq." + encodeURIComponent(levelSelect.value)
+			+ "&order=time_ms.asc&limit=100";
+
+		try {
+			const response = await fetch(url, { headers });
+			const runs = await response.json();
+
+			rows.replaceChildren();
+			empty.textContent = "No runs yet. Be the first!";
+			empty.hidden = runs.length > 0;
+
+			runs.forEach((run, index) => {
+				const row = document.createElement("tr");
+				addCell(row, index + 1, "rank");
+				addCell(row, run.name);
+				addCell(row, formatTime(run.time_ms), "time");
+				addCell(row, run.deaths);
+				addCell(row, run.created_at.slice(0, 10));
+				rows.appendChild(row);
+			});
+		} catch (error) {
+			empty.textContent = "Could not load the leaderboard.";
+			empty.hidden = false;
+		}
 	}
 
-	fetch("leaderboard.json?" + Date.now())
-		.then(response => response.json())
-		.then(data => {
-			runs = data.sort((a, b) => a.time_ms - b.time_ms);
+	async function start() {
+		try {
+			const response = await fetch(SUPABASE_URL + "/rest/v1/best_runs?select=level", { headers });
+			const all = await response.json();
 
-			[...new Set(runs.map(run => run.level))].forEach(level => {
+			[...new Set(all.map(run => run.level))].forEach(level => {
 				const option = document.createElement("option");
 				option.value = level;
 				option.textContent = levelName(level);
 				levelSelect.appendChild(option);
 			});
+		} catch (error) {}
 
-			show();
-		})
-		.catch(() => { empty.hidden = false; empty.textContent = "Could not load the leaderboard."; });
+		await load();
+		setInterval(load, 15000); // New runs appear by themselves
+	}
 
-	levelSelect.addEventListener("change", show);
+	levelSelect.addEventListener("change", load);
+	start();
 </script>
 </body>
 </html>
