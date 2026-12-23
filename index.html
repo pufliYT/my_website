@@ -38,19 +38,23 @@
 </main>
 
 <script>
-	// From your Supabase project: Project Settings > API
 	const SUPABASE_URL = "https://yjxcmnqmhncfnhpgtynu.supabase.co";
-	const SUPABASE_KEY = "sb_publishable_fBF0v9RzyOUVhI8lsj16nA_sfT-c81I";
+	const SUPABASE_KEY = "YOUR_PUBLISHABLE_KEY";
 
 	const levelSelect = document.getElementById("level");
 	const rows = document.getElementById("rows");
 	const empty = document.getElementById("empty");
-	const headers = { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY };
+
+	const headers = {
+		"apikey": SUPABASE_KEY,
+		"Authorization": "Bearer " + SUPABASE_KEY
+	};
 
 	function formatTime(ms) {
 		const minutes = Math.floor(ms / 60000);
 		const seconds = (ms % 60000) / 1000;
-		return String(minutes).padStart(2, "0") + ":" + seconds.toFixed(2).padStart(5, "0");
+		return String(minutes).padStart(2, "0") + ":" +
+			seconds.toFixed(2).padStart(5, "0");
 	}
 
 	function levelName(path) {
@@ -59,25 +63,61 @@
 
 	function addCell(row, text, className) {
 		const cell = document.createElement("td");
-		cell.textContent = text;
+		cell.textContent = String(text);
 		if (className) cell.className = className;
 		row.appendChild(cell);
 	}
 
+	function showMessage(message) {
+		rows.replaceChildren();
+		empty.textContent = message;
+		empty.hidden = false;
+	}
+
+	async function fetchJson(url) {
+		const response = await fetch(url, { headers });
+		const result = await response.json();
+
+		if (!response.ok) {
+			const message = result && result.message
+				? result.message
+				: "HTTP " + response.status;
+			throw new Error(message);
+		}
+
+		return result;
+	}
+
 	async function load() {
+		const selectedLevel = levelSelect.value;
+
+		if (!selectedLevel) {
+			showMessage("No runs yet. Be the first!");
+			return;
+		}
+
 		empty.hidden = true;
 
-		const url = SUPABASE_URL + "/rest/v1/best_runs?select=name,level,time_ms,deaths,created_at"
-			+ "&level=eq." + encodeURIComponent(levelSelect.value)
-			+ "&order=time_ms.asc&limit=100";
+		const url = SUPABASE_URL + "/rest/v1/best_runs" +
+			"?select=name,level,time_ms,deaths,created_at" +
+			"&level=eq." + encodeURIComponent(selectedLevel) +
+			"&order=time_ms.asc&limit=100";
 
 		try {
-			const response = await fetch(url, { headers });
-			const runs = await response.json();
+			const runs = await fetchJson(url);
+
+			if (!Array.isArray(runs)) {
+				throw new Error("Unexpected response from leaderboard API");
+			}
 
 			rows.replaceChildren();
-			empty.textContent = "No runs yet. Be the first!";
-			empty.hidden = runs.length > 0;
+
+			if (runs.length === 0) {
+				showMessage("No runs yet. Be the first!");
+				return;
+			}
+
+			empty.hidden = true;
 
 			runs.forEach((run, index) => {
 				const row = document.createElement("tr");
@@ -85,30 +125,41 @@
 				addCell(row, run.name);
 				addCell(row, formatTime(run.time_ms), "time");
 				addCell(row, run.deaths);
-				addCell(row, run.created_at.slice(0, 10));
+				addCell(row, run.created_at ? run.created_at.slice(0, 10) : "");
 				rows.appendChild(row);
 			});
 		} catch (error) {
-			empty.textContent = "Could not load the leaderboard.";
-			empty.hidden = false;
+			showMessage("Could not load leaderboard: " + error.message);
 		}
 	}
 
 	async function start() {
 		try {
-			const response = await fetch(SUPABASE_URL + "/rest/v1/best_runs?select=level", { headers });
-			const all = await response.json();
+			const all = await fetchJson(
+				SUPABASE_URL + "/rest/v1/best_runs?select=level"
+			);
 
-			[...new Set(all.map(run => run.level))].forEach(level => {
+			if (!Array.isArray(all)) {
+				throw new Error("Unexpected response from leaderboard API");
+			}
+
+			const levels = [...new Set(all.map(run => run.level))];
+
+			levelSelect.replaceChildren();
+
+			levels.forEach(level => {
 				const option = document.createElement("option");
 				option.value = level;
 				option.textContent = levelName(level);
 				levelSelect.appendChild(option);
 			});
-		} catch (error) {}
+		} catch (error) {
+			showMessage("Could not load levels: " + error.message);
+			return;
+		}
 
 		await load();
-		setInterval(load, 15000); // New runs appear by themselves
+		setInterval(load, 15000);
 	}
 
 	levelSelect.addEventListener("change", load);
