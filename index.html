@@ -45,16 +45,13 @@
 	const rows = document.getElementById("rows");
 	const empty = document.getElementById("empty");
 
-	const headers = {
-		"apikey": SUPABASE_KEY,
-		"Authorization": "Bearer " + SUPABASE_KEY
-	};
+	// The publishable key goes in "apikey" only
+	const headers = { "apikey": SUPABASE_KEY };
 
 	function formatTime(ms) {
 		const minutes = Math.floor(ms / 60000);
 		const seconds = (ms % 60000) / 1000;
-		return String(minutes).padStart(2, "0") + ":" +
-			seconds.toFixed(2).padStart(5, "0");
+		return String(minutes).padStart(2, "0") + ":" + seconds.toFixed(2).padStart(5, "0");
 	}
 
 	function levelName(path) {
@@ -79,10 +76,7 @@
 		const result = await response.json();
 
 		if (!response.ok) {
-			const message = result && result.message
-				? result.message
-				: "HTTP " + response.status;
-			throw new Error(message);
+			throw new Error(result && result.message ? result.message : "HTTP " + response.status);
 		}
 
 		return result;
@@ -96,27 +90,24 @@
 			return;
 		}
 
-		empty.hidden = true;
-
-		const url = SUPABASE_URL + "/rest/v1/best_runs" +
-			"?select=name,level,time_ms,deaths,created_at" +
-			"&level=eq." + encodeURIComponent(selectedLevel) +
-			"&order=time_ms.asc&limit=100";
+		const url = SUPABASE_URL + "/rest/v1/best_runs"
+			+ "?select=name,level,time_ms,deaths,created_at"
+			+ "&level=eq." + encodeURIComponent(selectedLevel)
+			+ "&order=time_ms.asc&limit=100";
 
 		try {
 			const runs = await fetchJson(url);
 
 			if (!Array.isArray(runs)) {
-				throw new Error("Unexpected response from leaderboard API");
+				throw new Error("Unexpected response from the leaderboard");
 			}
-
-			rows.replaceChildren();
 
 			if (runs.length === 0) {
 				showMessage("No runs yet. Be the first!");
 				return;
 			}
 
+			rows.replaceChildren();
 			empty.hidden = true;
 
 			runs.forEach((run, index) => {
@@ -129,41 +120,44 @@
 				rows.appendChild(row);
 			});
 		} catch (error) {
-			showMessage("Could not load leaderboard: " + error.message);
+			showMessage("Could not load the leaderboard: " + error.message);
 		}
 	}
 
-	async function start() {
+	// Refreshes the level list, keeping the level that is selected
+	async function loadLevels() {
+		const all = await fetchJson(SUPABASE_URL + "/rest/v1/best_runs?select=level");
+		const levels = [...new Set(all.map(run => run.level))];
+		const selected = levelSelect.value;
+
+		levelSelect.replaceChildren();
+
+		levels.forEach(level => {
+			const option = document.createElement("option");
+			option.value = level;
+			option.textContent = levelName(level);
+			levelSelect.appendChild(option);
+		});
+
+		if (levels.includes(selected)) {
+			levelSelect.value = selected;
+		}
+	}
+
+	async function refresh() {
 		try {
-			const all = await fetchJson(
-				SUPABASE_URL + "/rest/v1/best_runs?select=level"
-			);
-
-			if (!Array.isArray(all)) {
-				throw new Error("Unexpected response from leaderboard API");
-			}
-
-			const levels = [...new Set(all.map(run => run.level))];
-
-			levelSelect.replaceChildren();
-
-			levels.forEach(level => {
-				const option = document.createElement("option");
-				option.value = level;
-				option.textContent = levelName(level);
-				levelSelect.appendChild(option);
-			});
+			await loadLevels();
 		} catch (error) {
-			showMessage("Could not load levels: " + error.message);
+			showMessage("Could not load the levels: " + error.message);
 			return;
 		}
 
 		await load();
-		setInterval(load, 15000);
 	}
 
 	levelSelect.addEventListener("change", load);
-	start();
+	refresh();
+	setInterval(refresh, 15000); // New runs appear by themselves
 </script>
 </body>
 </html>
